@@ -4,7 +4,7 @@
 
 Sketchloop is an [agent skill](https://agentskills.io) that lets your coding agent create hand-drawn diagrams and animated explainers. Ask it to *"draw this as a hand-drawn diagram"* and you get back a real image. The agent writes a [D2](https://d2lang.com) text file, renders it offline to a sketchy PNG or animated GIF, then **looks at the rendered image and fixes its own diagram** in a short loop.
 
-![Animated hand-drawn explainer rendered offline with sketchloop](examples/cache-coalescing-animated.gif)
+![How sketchloop works, animated on a light whiteboard and rendered offline by sketchloop itself](examples/sketchloop-explainer.gif)
 
 ## Install
 

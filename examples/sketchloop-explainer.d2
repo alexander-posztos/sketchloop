@@ -1,0 +1,168 @@
+# Light whiteboard animated explainer of how sketchloop works.
+# Drawn by sketchloop itself using native D2 0.10+ and bundled Excalifont.
+
+vars: {
+  d2-config: {
+    layout-engine: tala
+    theme: 0
+    animate-interval: 2000ms
+    animate-duration: 450ms
+    animate-progress-color: "#e8590c"
+  }
+}
+
+annotation: "1. Ask your coding agent to draw a diagram. It writes a declarative D2 file."
+
+author: "Write diagram.d2\nfrom your prompt" {
+  top: 30
+  left: 40
+  style: {
+    fill: "#e3e9fd"
+    stroke: "#0d32b2"
+    stroke-width: 2
+    bold: true
+    font-size: 20
+  }
+}
+
+render: "render.sh\nD2 + Excalifont" {
+  shape: hexagon
+  top: 26
+  left: 460
+  style: {
+    fill: "#f8f9fa"
+    stroke: "#495057"
+    font-size: 20
+  }
+}
+
+inspect: "Inspect image\n& stderr WARNs" {
+  top: 224
+  left: 470
+  style: {
+    fill: "#f8f9fa"
+    stroke: "#495057"
+    font-size: 20
+  }
+}
+
+deliver: "Deliver files\n.png .gif .svg .d2" {
+  shape: stored-data
+  top: 224
+  left: 40
+  style: {
+    fill: "#f8f9fa"
+    stroke: "#495057"
+    font-size: 20
+  }
+}
+
+author -> render: "diagram.d2" {
+  style: {
+    stroke: "#0d32b2"
+    stroke-width: 2
+    font-size: 16
+  }
+}
+
+render -> inspect: "PNG / storyboard" {
+  style: {
+    stroke: "#868e96"
+    font-size: 16
+  }
+}
+
+inspect -> author: "fix & retry" {
+  style: {
+    stroke: "#adb5bd"
+    stroke-dash: 4
+    font-size: 16
+  }
+}
+
+inspect -> deliver: "clean" {
+  style: {
+    stroke: "#868e96"
+    font-size: 16
+  }
+}
+
+steps: {
+  render_step: {
+    annotation: "2. render.sh validates and renders offline with D2 + Excalifont (no browser)."
+    author.style.fill: "#f8f9fa"
+    author.style.stroke: "#495057"
+    author.style.stroke-width: 1
+    render.style.fill: "#e3e9fd"
+    render.style.stroke: "#0d32b2"
+    render.style.stroke-width: 2
+    render.style.bold: true
+    render.annotation: "offline" {
+      shape: circle
+      style.stroke: "#0d32b2"
+    }
+    (author -> render)[0].style.stroke: "#0d32b2"
+    (author -> render)[0].style.stroke-width: 2
+    (render -> inspect)[0].style.stroke: "#0d32b2"
+    (render -> inspect)[0].style.stroke-width: 2
+  }
+
+  loop_step: {
+    annotation: "3. The agent reads the PNG, spots strip or label bugs, and fixes its own .d2."
+    render.annotation: null
+    render.style.fill: "#f8f9fa"
+    render.style.stroke: "#495057"
+    render.style.stroke-width: 1
+    inspect.style.fill: "#fff3bf"
+    inspect.style.stroke: "#e8590c"
+    inspect.style.stroke-width: 2
+    inspect.style.bold: true
+    inspect.annotation: "sketchloop" {
+      shape: circle
+      style.stroke: "#e8590c"
+    }
+    author.style.fill: "#fff3bf"
+    author.style.stroke: "#e8590c"
+    author.style.stroke-width: 2
+    (author -> render)[0].style.stroke: "#868e96"
+    (author -> render)[0].style.stroke-width: 1
+    (render -> inspect)[0].style.stroke: "#868e96"
+    (render -> inspect)[0].style.stroke-width: 1
+    (inspect -> author)[0]: {
+      style.stroke: "#e8590c"
+      style.stroke-width: 3
+      annotation.shape: trace
+      annotation.style.stroke: "#e8590c"
+    }
+  }
+
+  deliver_step: {
+    annotation: "4. Once all checks pass, it delivers PNG or GIF, vector SVG, and editable .d2."
+    inspect.annotation: null
+    inspect.style.fill: "#f8f9fa"
+    inspect.style.stroke: "#495057"
+    inspect.style.stroke-width: 1
+    author.style.fill: "#f8f9fa"
+    author.style.stroke: "#495057"
+    author.style.stroke-width: 1
+    (inspect -> author)[0]: {
+      style.stroke: "#ced4da"
+      style.stroke-width: 1
+      annotation: null
+    }
+    deliver.style.fill: "#d3f9d8"
+    deliver.style.stroke: "#1f8a4c"
+    deliver.style.stroke-width: 2
+    deliver.style.bold: true
+    deliver.annotation: "" {
+      shape: circle
+      style.stroke: "#1f8a4c"
+    }
+    (inspect -> deliver)[0]: {
+      style.stroke: "#1f8a4c"
+      style.stroke-width: 3
+      annotation.shape: trace
+      annotation.style.stroke: "#1f8a4c"
+    }
+  }
+}

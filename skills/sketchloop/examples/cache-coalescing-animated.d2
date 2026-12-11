@@ -1,0 +1,90 @@
+# Animated hand-drawn explainer (D2 0.10+ native GIF + animated SVG + storyboard).
+# Pacing: animate-interval includes animate-duration (keep hold >= 1200ms, never equal).
+# Anchoring: for reveal animations use dagre + upfront style.opacity: 0 -> 1; under tala, pin top/left if nodes shift.
+# Annotations: only style.stroke and style.font-color are valid; node.annotation: null clears inherited marks;
+# prefer circle/lasso over underline; set annotation.style.stroke on trace; skip [label](id) caption links with circle;
+# keep icon.style.animated to 1-2 focal edges (omit on 5+ node boards to avoid GIF pixel/glyph caps).
+
+vars: {
+  d2-config: {
+    layout-engine: tala
+    theme: 200
+    theme-overrides: {
+      N7: "#0f141c"
+      N1: "#f1f5f9"
+      N2: "#cbd5e1"
+      B1: "#93c5fd"
+      B2: "#60a5fa"
+      B3: "#161e2b"
+      B4: "#1b2536"
+      B5: "#202c40"
+      B6: "#182130"
+    }
+    animate-interval: 1800ms
+    animate-duration: 400ms
+    animate-progress-color: "#fbbf24"
+  }
+}
+
+direction: right
+
+annotation: "Cold cache: requests miss Shield Cache and hit Origin DB."
+
+edge: Edge PoPs {
+  style.font-size: 20
+}
+cache: Shield Cache {
+  style.font-size: 20
+  style.bold: true
+}
+origin: Origin DB {
+  shape: cylinder
+  style.font-size: 20
+  style.opacity: 1
+}
+
+edge -> cache: requests {
+  style.font-size: 17
+}
+cache -> origin: miss {
+  style.font-size: 17
+  style.opacity: 1
+}
+
+steps: {
+  coalesce: {
+    annotation: "Traffic spike collapses in Shield Cache, sending only 1 read to Origin DB."
+    cache.annotation: "singleflight" {
+      shape: circle
+      style.stroke: "#fbbf24"
+    }
+    (edge -> cache)[0]: "burst 6x" {
+      style.stroke: "#fbbf24"
+      icon.style.animated: 6/s
+    }
+    (cache -> origin)[0]: "1 read" {
+      annotation.shape: trace
+      annotation.style.stroke: "#fbbf24"
+      style.stroke: "#fbbf24"
+    }
+  }
+  settled: {
+    annotation: "Shield Cache serves warm hits; Origin DB load drops to zero."
+    cache.style.stroke: "#34d399"
+    cache.style.stroke-width: 2
+    cache.annotation: "warm hit" {
+      shape: circle
+      style.stroke: "#34d399"
+    }
+    (edge -> cache)[0]: "cache hit" {
+      style.stroke: "#34d399"
+      icon.style.animated: 0/s
+    }
+    (cache -> origin)[0]: "0 reads" {
+      style.stroke: "#94a3b8"
+      style.stroke-dash: 4
+      style.opacity: 0.65
+    }
+    origin.style.opacity: 0.7
+  }
+}

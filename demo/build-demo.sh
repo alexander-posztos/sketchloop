@@ -6,15 +6,15 @@
 # Outputs: loop-demo.gif, before-after.png (next to this script).
 #
 # Rebuild everything from scratch:
-#   bash ../render.sh how-sketchloop-works.d2 build/sketchloop-works.png
-#   bash ../render.sh jwt-auth-v1.d2 build/jwt-auth-v1.png
-#   bash ../render.sh jwt-auth-v2.d2 build/jwt-auth-v2.png
+#   bash ../skills/sketchloop/render.sh how-sketchloop-works.d2 build/sketchloop-works.png
+#   bash ../skills/sketchloop/render.sh jwt-auth-v1.d2 build/jwt-auth-v1.png
+#   bash ../skills/sketchloop/render.sh jwt-auth-v2.d2 build/jwt-auth-v2.png
 #   vhs demo.tape
 #   bash build-demo.sh
 
 set -euo pipefail
 cd "$(dirname "$0")"
-FONT=../assets/Excalifont-Regular.ttf
+FONT=../skills/sketchloop/assets/Excalifont-Regular.ttf
 B=build
 
 TERM_SECS=7.5     # trim of term.mp4 (content ends ~6s, then holds the final message)
@@ -73,23 +73,23 @@ ffmpeg -y -v error -i $B/master.mp4 -filter_complex "\
   loop-demo.gif
 
 # --- before/after still (for the self-correction section of the README) ---
-# v1 strip: 7668x640 -> 620x52; v2: 1524x2018 -> 400x530
+# Render jwt-auth-v1.d2 and jwt-auth-v2.d2 with D2_PAD=24 before assembling.
 cat > $B/before-after.svg <<EOF
-<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="820">
-  <rect width="1400" height="820" fill="#ffffff"/>
-  <text x="700" y="72" text-anchor="middle" font-family="Excalifont" font-size="44" fill="#1c1c2e">Before / After: one self-correction pass</text>
-  <line x1="700" y1="130" x2="700" y2="780" stroke="#d8d8de" stroke-width="2"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1140">
+  <rect width="1600" height="1140" fill="#ffffff"/>
+  <text x="800" y="58" text-anchor="middle" font-family="Excalifont" font-size="40" fill="#1c1c2e">Before / After: one self-correction pass</text>
 
-  <text x="350" y="175" text-anchor="middle" font-family="Excalifont" font-size="36" fill="#c0392b">Before</text>
-  <rect x="38" y="368" width="624" height="56" fill="none" stroke="#e4e4ea" stroke-width="1"/>
-  <image x="40" y="370" width="620" height="52" href="data:image/png;base64,$v1_b64"/>
-  <text x="350" y="480" text-anchor="middle" font-family="Excalifont" font-size="26" fill="#1c1c2e">9-box chain, direction: right</text>
-  <text x="350" y="520" text-anchor="middle" font-family="Excalifont" font-size="24" fill="#c0392b">7668 x 640 px, aspect 11.98:1, render.sh WARN</text>
+  <rect x="48" y="86" width="1504" height="212" rx="14" fill="#fff8f8" stroke="#f3c6c6" stroke-width="2"/>
+  <text x="82" y="128" font-family="Excalifont" font-size="28" fill="#c0392b">Before</text>
+  <text x="1518" y="128" text-anchor="end" font-family="Excalifont" font-size="22" fill="#c0392b">9-box chain, 7108 x 336 px (21.15:1)  |  render.sh WARN</text>
+  <rect x="82" y="148" width="1436" height="126" rx="6" fill="#ffffff" stroke="#ececf2" stroke-width="1"/>
+  <image x="90" y="173" width="1420" height="76" href="data:image/png;base64,$v1_b64"/>
 
-  <text x="1050" y="175" text-anchor="middle" font-family="Excalifont" font-size="36" fill="#27ae60">After</text>
-  <rect x="848" y="208" width="404" height="534" fill="none" stroke="#e4e4ea" stroke-width="1"/>
-  <image x="850" y="210" width="400" height="530" href="data:image/png;base64,$v2_b64"/>
-  <text x="1050" y="785" text-anchor="middle" font-family="Excalifont" font-size="24" fill="#1c1c2e">2 containers, direction: down, aspect 1.32:1, clean</text>
+  <rect x="48" y="324" width="1504" height="780" rx="14" fill="#f7fcf9" stroke="#bfe3cc" stroke-width="2"/>
+  <text x="82" y="366" font-family="Excalifont" font-size="28" fill="#1f8a4c">After</text>
+  <text x="1518" y="366" text-anchor="end" font-family="Excalifont" font-size="22" fill="#1f8a4c">All 9 nodes kept, 3 phase columns (TALA), aspect 1.76:1  |  clean</text>
+  <rect x="82" y="386" width="1436" height="694" rx="6" fill="#ffffff" stroke="#ececf2" stroke-width="1"/>
+  <image x="200" y="394" width="1200" height="678" href="data:image/png;base64,$v2_b64"/>
 </svg>
 EOF
 resvg --skip-system-fonts --use-font-file $FONT $B/before-after.svg before-after.png

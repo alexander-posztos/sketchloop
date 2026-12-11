@@ -1,0 +1,66 @@
+# Web app architecture: three aligned left-to-right tiers using grid-rows: 3.
+# Clean non-crossing vertical drops and consistent top-aligned tier titles.
+
+vars: {
+  d2-config: {
+    layout-engine: tala
+  }
+}
+
+grid-rows: 3
+vertical-gap: 75
+
+edge: Edge {
+  direction: right
+  label.near: bottom-left
+  user: User { shape: person }
+  cdn: CDN
+  lb: Load Balancer
+  user -> cdn: HTTPS
+  cdn -> lb
+}
+
+app: Application {
+  direction: right
+  label.near: bottom-left
+  style.fill: "#eef1f8"
+  web: Web Server
+  api: API Service {
+    style.fill: "#fff3bf"
+    style.stroke: "#e8590c"
+    style.bold: true
+  }
+  worker: Worker
+  web -> api: call
+  api -> worker: enqueue job
+}
+
+deps: Data & External {
+  grid-columns: 3
+  horizontal-gap: 60
+  label.near: bottom-left
+  style.stroke-dash: 4
+  style.stroke: "#94a3b8"
+  style.fill: "#f8fafc"
+
+  stripe: Stripe API {
+    shape: cloud
+    style.fill: "#eef1f8"
+    style.stroke: "#64748b"
+  }
+  cache: Redis {
+    shape: cylinder
+    style.fill: "#e3e9fd"
+    style.stroke: "#0d32b2"
+  }
+  db: Postgres {
+    shape: cylinder
+    style.fill: "#e3e9fd"
+    style.stroke: "#0d32b2"
+  }
+}
+
+edge.lb -> app.web: route
+app.api -> deps.stripe: charge { style.stroke: "#64748b" }
+app.api -> deps.cache: read { style.stroke-dash: 3 }
+app.worker -> deps.db: persist

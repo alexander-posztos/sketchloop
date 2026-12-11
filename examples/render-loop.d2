@@ -1,10 +1,9 @@
 # The sketchloop pipeline, drawn by sketchloop.
-# Author a .d2 -> render offline -> look at the PNG -> fix -> repeat.
+# Author a .d2 -> validate & render natively with D2 + Excalifont -> inspect -> fix -> repeat.
 
-# Vertical flow (direction: down) keeps the render->look->fix loop near 2:1, not a wide strip.
 direction: down
 
-title: author -> render -> look -> fix {
+title: author -> render -> inspect -> fix {
   shape: text
   near: top-center
   style.font-size: 24
@@ -21,28 +20,28 @@ pipe: render.sh {
   style.stroke: "#0d32b2"
   style.bold: true
 
-  sketch: d2 --sketch
-  rewrite: rewrite font\n-> Excalifont
-  resvg: resvg -> PNG
+  val: d2 validate
+  sketch: d2 --sketch\n+ Excalifont
+  out: PNG / GIF\n+ SVG
 
-  sketch -> rewrite -> resvg
+  val -> sketch -> out
 }
 
-png: diagram.png {
+img: diagram.png\nor storyboard.png {
   shape: page
   style.fill: "#e3e9fd"
   style.stroke: "#0d32b2"
 }
 
-look: look at\nthe PNG {
+look: Inspect image\n& aspect ratio {
   shape: hexagon
   style.fill: "#fff3bf"
   style.stroke: "#e8590c"
 }
 
 src -> pipe: render
-pipe -> png: write
-png -> look: Read image
+pipe -> img: write
+img -> look: Read image
 look -> src: fix & re-render {
   style.stroke-dash: 4
   style.stroke: "#e8590c"

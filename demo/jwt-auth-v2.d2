@@ -1,21 +1,49 @@
-direction: down
-browser: Browser { shape: person }
+# Honest 9-node self-correction: 3 equal-height phase columns placed left-to-right via grid-columns: 3.
+# Preserves every node and arrow from jwt-auth-v1.d2 with zero empty corners and crisp spacing.
 
-issue: Issue token {
-  api: Auth API
-  check: Verify\nCredentials
-  sign: Sign JWT (HS256)
-  api -> check -> sign
+vars: {
+  d2-config: {
+    layout-engine: tala
+  }
 }
 
-use: Use token {
+grid-columns: 3
+grid-gap: 70
+
+auth: "1. Authenticate" {
+  direction: down
+  browser: Browser { shape: person }
+  login: Login Form
+  api: Auth API
+  browser -> login: credentials
+  login -> api: POST /login
+}
+
+issue: "2. Verify & Issue JWT" {
+  direction: down
+  check: Verify\nCredentials
+  sign: Sign JWT\n(HS256) {
+    style.fill: "#fff3bf"
+    style.stroke: "#e8590c"
+    style.bold: true
+  }
+  store: Store Token
+  check -> sign: valid
+  sign -> store: token
+}
+
+use: "3. Call Protected API" {
+  direction: down
   req: Authenticated\nRequest
-  verify: Verify Signature
-  data: Protected\nResource { shape: cylinder }
-  req -> verify
+  verify: Verify\nSignature
+  data: Protected\nResource {
+    shape: cylinder
+    style.fill: "#e3e9fd"
+    style.stroke: "#0d32b2"
+  }
+  req -> verify: check JWT
   verify -> data: allowed
 }
 
-browser -> issue.api: POST /login
-issue.sign -> browser: token
-browser -> use.req: Authorization header
+auth.api -> issue.check: lookup
+issue.store -> use.req: Authorization\nheader

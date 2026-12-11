@@ -1,71 +1,101 @@
 #!/usr/bin/env bash
 #
-# test.sh: offline smoke test for render.sh. No network; needs only d2 + resvg (the same
-# two binaries render.sh needs). Renders a few inline fixtures and asserts the contract:
-# PNG non-empty, aspect-ratio gate in band / WARNs on a strip, D2_SKETCH_LAYOUT_FLAGS
-# actually reaches d2, a bad layout flag fails loudly, and the font-rewrite canary (d2's
-# internal sketch-font naming still matches the rewrite regex). Run: bash test.sh
-#
-# NOT set -e: several checks deliberately exercise the failure path.
+# test.sh: focused offline test suite for skills/sketchloop/render.sh.
+# Requires only d2 >= 0.10.0. Run: bash test.sh
 set -uo pipefail
 
 DIR="$(cd -P "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
-R="$DIR/render.sh"
+SKILL_DIR="$DIR/skills/sketchloop"
+R="$SKILL_DIR/render.sh"
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 pass=0; fail=0
 ok() { printf 'ok   - %s\n' "$1"; pass=$((pass+1)); }
 no() { printf 'FAIL - %s\n' "$1"; fail=$((fail+1)); }
+run() { bash "$R" "$1" "$2" 2>&1 >/dev/null; }
 
-# Fixtures: a balanced grid, a long-chain strip, a fan-out (for the spacing-flag check).
-printf 'grid-columns: 3\na;b;c;d;e;f;g;h;i\n'            > "$TMP/block.d2"
+printf 'grid-columns: 3\na;b;c;d;e;f;g;h;i\n'                  > "$TMP/block.d2"
 printf 'direction: right\na -> b -> c -> d -> e -> f -> g\n' > "$TMP/strip.d2"
-printf 'r -> a\nr -> b\nr -> c\nr -> d\n'                > "$TMP/fan.d2"
+printf 'note: |md\n  ## Check\n  - works -> ok <= 5 ✓\n|\n'  > "$TMP/md.d2"
+cat <<'EOF' > "$TMP/anim.d2"
+vars.d2-config: { layout-engine: tala; theme: 200; animate-interval: 1800ms; animate-duration: 450ms }
+direction: right
+a: Edge -> b: Cache -> c: Origin { shape: cylinder }
+steps.hit: { annotation: "Cache hit."; b.annotation: "singleflight" { shape: circle; style.stroke: "#fbbf24" } }
+EOF
 
-# Run render.sh, capturing only its stderr (the size/aspect/WARN line lives there).
-run()   { bash "$R" "$1" "$2" 2>&1 >/dev/null; }
-ratio() { grep -oE 'aspect [0-9.]+' | grep -oE '[0-9.]+' | head -1; }  # stdin -> bare ratio
-dims()  { grep -oE '[0-9]+ x [0-9]+ px'; }                    # stdin -> "W x H px"
+# 1. --help prints usage and env overrides.
+help_out="$(bash "$R" --help 2>&1)"
+[ $? -eq 0 ] && grep -q 'D2_SKETCH_TARGET' <<<"$help_out" \
+  && ok "--help prints usage and env overrides" || no "--help failed"
 
-# 1. balanced fixture: PNG non-empty, aspect in band, no WARN.
+# 2. Balanced static render: PNG + SVG non-empty, no WARN.
 err="$(run "$TMP/block.d2" "$TMP/block.png")"
-[ -s "$TMP/block.png" ] && ok "block: PNG non-empty" || no "block: PNG empty/missing"
-r="$(ratio <<<"$err")"
-awk "BEGIN{exit !($r<=3)}" && ok "block: aspect $r:1 in band (<=3)" || no "block: aspect $r:1 out of band"
-grep -q WARN <<<"$err" && no "block: unexpected strip WARN" || ok "block: no strip WARN"
+[ -s "$TMP/block.png" ] && [ -s "$TMP/block.svg" ] && ! grep -q WARN <<<"$err" \
+  && ok "static: PNG + SVG non-empty, no WARN" || no "static: failed or unexpected WARN ($err)"
 
-# 2. strip fixture: the gate must WARN.
-err="$(run "$TMP/strip.d2" "$TMP/strip.png")"
-grep -q WARN <<<"$err" && ok "strip: gate WARNs ($(ratio <<<"$err"):1)" || no "strip: gate should WARN"
+# 3. Strip fixture triggers aspect WARN.
+grep -q 'WARN aspect' <<<"$(run "$TMP/strip.d2" "$TMP/strip.png")" \
+  && ok "strip: aspect gate WARNs" || no "strip: aspect gate missed"
 
-# 3. D2_SKETCH_LAYOUT_FLAGS reaches d2: wider node spacing changes the dimensions.
-a="$(run "$TMP/fan.d2" "$TMP/fa.png" | dims)"
-b="$(D2_SKETCH_LAYOUT_FLAGS='--dagre-nodesep 150' bash "$R" "$TMP/fan.d2" "$TMP/fb.png" 2>&1 >/dev/null | dims)"
-[ -n "$a" ] && [ "$a" != "$b" ] && ok "LAYOUT_FLAGS changes dims ($a -> $b)" || no "LAYOUT_FLAGS no effect ($a vs $b)"
+# 4. Native D2_THEME=200 dark render + Markdown/Unicode render cleanly.
+dark_err="$(D2_THEME=200 bash "$R" "$TMP/block.d2" "$TMP/dark.png" 2>&1 >/dev/null)"
+[ -s "$TMP/dark.png" ] && ! grep -q WARN <<<"$dark_err" \
+  && ok "D2_THEME=200: dark PNG clean" || no "D2_THEME=200: failed ($dark_err)"
 
-# 4. a bad layout flag must fail (non-zero exit), not render silently.
-if D2_SKETCH_LAYOUT_FLAGS='--bogus-flag' bash "$R" "$TMP/fan.d2" "$TMP/bad.png" >/dev/null 2>&1; then
-  no "bad flag should exit non-zero"
+md_err="$(run "$TMP/md.d2" "$TMP/md.png")"
+[ -s "$TMP/md.png" ] && ! grep -q WARN <<<"$md_err" \
+  && ok "markdown + unicode: PNG clean" || no "markdown + unicode: failed ($md_err)"
+
+# 5. Animated auto-detect writes GIF, SVG, and storyboard with stats and no font noise.
+anim_out="$(bash "$R" "$TMP/anim.d2" 2>"$TMP/anim.err")"
+[ "$anim_out" = "$TMP/anim.gif" ] && [ -s "$TMP/anim.gif" ] && [ -s "$TMP/anim.svg" ] && [ -s "$TMP/anim-storyboard.png" ] \
+  && grep -qE 'aspect [0-9.]+:1, scale [0-9.]+, GIF ' "$TMP/anim.err" && ! grep -q '^info: font ' "$TMP/anim.err" \
+  && ok "animated: GIF, SVG, storyboard + stats clean" || { cat "$TMP/anim.err" >&2; no "animated: failed"; }
+
+# 6. D2_SKETCH_TARGET exports a single step PNG without leaving a stray .svg.
+step_out="$(D2_SKETCH_TARGET=steps.hit bash "$R" "$TMP/anim.d2" "$TMP/step.png" 2>"$TMP/step.err")"
+[ "$step_out" = "$TMP/step.png" ] && [ -s "$TMP/step.png" ] && [ ! -e "$TMP/step.svg" ] && ! grep -q WARN "$TMP/step.err" \
+  && ok "D2_SKETCH_TARGET: single step PNG clean (no stray .svg)" || { cat "$TMP/step.err" >&2; no "D2_SKETCH_TARGET: failed"; }
+
+# 7. Failed compile preserves previous PNG.
+cp "$TMP/block.d2" "$TMP/keep.d2"
+bash "$R" "$TMP/keep.d2" "$TMP/keep.png" >/dev/null 2>&1
+orig_sz="$(wc -c < "$TMP/keep.png")"
+printf 'broken: { unclosed\n' > "$TMP/keep.d2"
+if bash "$R" "$TMP/keep.d2" "$TMP/keep.png" >/dev/null 2>&1; then
+  no "broken input should exit non-zero"
 else
-  ok "bad flag exits non-zero"
+  [ "$(wc -c < "$TMP/keep.png")" -eq "$orig_sz" ] \
+    && ok "failed compile keeps previous PNG" || no "failed compile clobbered PNG"
 fi
 
-# 5. font-rewrite canary: the "hand-drawn text" promise hangs on render.sh's regex matching
-#    d2's internal (undocumented) "d2-<hash>-font-<face>" names. If a d2 upgrade renames
-#    them, text silently falls back to sans with no error anywhere, so fail loudly here.
-svg="$TMP/block.svg"   # written next to block.png by check 1
-grep -qF 'd2-[0-9]+-font-[a-z-]+' "$R" \
-  && ok "font: render.sh still uses the rewrite pattern this canary mirrors" \
-  || no "font: render.sh's rewrite pattern changed. Update this canary to match"
-grep -qE '"d2-[0-9]+-font-[a-z-]+"' "$svg" \
-  && ok "font: SVG uses the d2-<hash>-font-<face> naming the rewrite expects" \
-  || no "font: d2's sketch-font naming changed: the rewrite regex no longer matches"
-rewritten="$(sed -E 's/"d2-[0-9]+-font-[a-z-]+"/"Excalifont"/g' "$svg")"
-grep -qE '"d2-[0-9]+-font-' <<<"$rewritten" \
-  && no "font: a face name escaped the rewrite (quoted d2-*-font-* token survived)" \
-  || ok "font: rewrite catches every quoted font token"
-grep -q '"Excalifont"' <<<"$rewritten" \
-  && ok "font: rewrite produced \"Excalifont\" references" \
-  || no "font: no \"Excalifont\" reference after rewrite"
+# 8. Four source WARN checks fire on known traps.
+printf 'a: App { icon: https://example.com/x.svg }\n' > "$TMP/w-icon.d2"
+grep -q 'WARN remote icon' <<<"$(bash "$R" "$TMP/w-icon.d2" "$TMP/w-icon.png" 2>&1 >/dev/null || true)" \
+  && ok "warn: remote icon URL" || no "warn: missed remote icon"
+
+printf 'a -> b\na.annotation: "note" { shape: underline }\n' > "$TMP/w-under.d2"
+grep -q 'WARN underline' <<<"$(run "$TMP/w-under.d2" "$TMP/w-under.png")" \
+  && ok "warn: underline annotation" || no "warn: missed underline"
+
+printf 'vars.d2-config.theme: 200\na: API { style.fill: "#fff3bf" }\nb: DB\na -> b\n' > "$TMP/w-fill.d2"
+grep -q 'WARN light style.fill' <<<"$(run "$TMP/w-fill.d2" "$TMP/w-fill.png")" \
+  && ok "warn: light style.fill on dark theme" || no "warn: missed light fill"
+
+printf 'vars.d2-config: { animate-interval: 450ms; animate-duration: 450ms }\na -> b\nsteps.s1: { a.style.stroke: "#fbbf24" }\n' > "$TMP/w-time.d2"
+grep -q 'WARN animate-interval' <<<"$(bash "$R" "$TMP/w-time.d2" "$TMP/w-time.png" 2>&1 >/dev/null || true)" \
+  && ok "warn: animate-interval <= animate-duration" || no "warn: missed timing"
+
+# 9. All 3 shipped static examples + 1 animated example target render with zero WARNs.
+ex_warns=0
+for ex in "$SKILL_DIR"/examples/*.d2; do
+  case "$ex" in
+    *animated*) e="$(D2_SKETCH_TARGET=steps.coalesce bash "$R" "$ex" "$TMP/ex-anim.png" 2>&1 >/dev/null)" ;;
+    *)          e="$(run "$ex" "$TMP/$(basename "$ex" .d2).png")" ;;
+  esac
+  grep -q WARN <<<"$e" && { printf '  WARN in %s:\n%s\n' "$ex" "$e" >&2; ex_warns=$((ex_warns+1)); }
+done
+[ "$ex_warns" -eq 0 ] && ok "examples: all 4 skill examples render with zero WARNs" || no "examples: $ex_warns warned"
 
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
 [ "$fail" -eq 0 ]
